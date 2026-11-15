@@ -5,7 +5,7 @@
 // allreduce.csv  the three algorithms on 2 to n GPUs, 4 KB to 256 MB. Bus bandwidth is
 //                bytes x 2 (n - 1) / n / time, the traffic a ring moves over each link, so
 //                the numbers compare across GPU counts (the convention of nccl-tests).
-// training.csv   an MLP 784 -> 2048 -> 2048 -> 2048 -> 10 (10.5 million parameters, 42 MB
+// training.csv   an MLP 784 -> 2048 -> 2048 -> 2048 -> 10 (10.0 million parameters, 40 MB
 //                of gradients), each GPU taking 128, 512 or 2048 samples per step: one GPU,
 //                then all GPUs with each algorithm, with and without overlapping the
 //                reduction with the backward pass. Median step time over 20 steps.
