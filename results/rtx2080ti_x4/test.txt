@@ -1,0 +1,55 @@
+4 GPUs
+NCCL version 2.26.5+cuda12.9
+ok   allreduce naive 2 GPUs        1 floats
+ok   allreduce ring  2 GPUs        1 floats
+ok   allreduce nccl  2 GPUs        1 floats
+ok   allreduce naive 2 GPUs        3 floats
+ok   allreduce ring  2 GPUs        3 floats
+ok   allreduce nccl  2 GPUs        3 floats
+ok   allreduce naive 2 GPUs     1000 floats
+ok   allreduce ring  2 GPUs     1000 floats
+ok   allreduce nccl  2 GPUs     1000 floats
+ok   allreduce naive 2 GPUs  1048583 floats
+ok   allreduce ring  2 GPUs  1048583 floats
+ok   allreduce nccl  2 GPUs  1048583 floats
+ok   allreduce naive 3 GPUs        1 floats
+ok   allreduce ring  3 GPUs        1 floats
+ok   allreduce nccl  3 GPUs        1 floats
+ok   allreduce naive 3 GPUs        3 floats
+ok   allreduce ring  3 GPUs        3 floats
+ok   allreduce nccl  3 GPUs        3 floats
+ok   allreduce naive 3 GPUs     1000 floats
+ok   allreduce ring  3 GPUs     1000 floats
+ok   allreduce nccl  3 GPUs     1000 floats
+ok   allreduce naive 3 GPUs  1048583 floats
+ok   allreduce ring  3 GPUs  1048583 floats
+ok   allreduce nccl  3 GPUs  1048583 floats
+ok   allreduce naive 4 GPUs        1 floats
+ok   allreduce ring  4 GPUs        1 floats
+ok   allreduce nccl  4 GPUs        1 floats
+ok   allreduce naive 4 GPUs        3 floats
+ok   allreduce ring  4 GPUs        3 floats
+ok   allreduce nccl  4 GPUs        3 floats
+ok   allreduce naive 4 GPUs     1000 floats
+ok   allreduce ring  4 GPUs     1000 floats
+ok   allreduce nccl  4 GPUs     1000 floats
+ok   allreduce naive 4 GPUs  1048583 floats
+ok   allreduce ring  4 GPUs  1048583 floats
+ok   allreduce nccl  4 GPUs  1048583 floats
+ok   allreduce naive 2 GPUs, buffers overwritten right after
+ok   allreduce ring  2 GPUs, buffers overwritten right after
+ok   allreduce nccl  2 GPUs, buffers overwritten right after
+ok   allreduce naive 3 GPUs, buffers overwritten right after
+ok   allreduce ring  3 GPUs, buffers overwritten right after
+ok   allreduce nccl  3 GPUs, buffers overwritten right after
+ok   allreduce naive 4 GPUs, buffers overwritten right after
+ok   allreduce ring  4 GPUs, buffers overwritten right after
+ok   allreduce nccl  4 GPUs, buffers overwritten right after
+ok   train naive no overlap: largest difference from one GPU 6.68e-08 of the largest weight; copies identical
+ok   train naive overlap   : largest difference from one GPU 6.68e-08 of the largest weight; copies identical
+ok   train ring  no overlap: largest difference from one GPU 6.68e-08 of the largest weight; copies identical
+ok   train ring  overlap   : largest difference from one GPU 6.68e-08 of the largest weight; copies identical
+ok   train nccl  no overlap: largest difference from one GPU 6.68e-08 of the largest weight; copies identical
+ok   train nccl  overlap   : largest difference from one GPU 3.34e-08 of the largest weight; copies identical
+ok   loss falls: 3.032 after one step, 1.208 after 200
+all passed
