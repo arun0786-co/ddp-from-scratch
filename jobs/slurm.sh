@@ -15,6 +15,7 @@ set -uo pipefail
 SRC=${SLURM_SUBMIT_DIR:-$PWD}
 WORK=${TMPDIR:-/tmp}/ddp-${SLURM_JOB_ID:-$$}
 export CUDA_CACHE_PATH=$WORK/nv
+export NCCL_DEBUG=${NCCL_DEBUG:-WARN}  # a failed init says why
 mkdir -p "$WORK" && cp -r "$SRC/src" "$SRC/Makefile" "$WORK/" && cd "$WORK" || exit 1
 if [ -n "${CUDA_MODULE:-}" ]; then module load "$CUDA_MODULE" || exit 1; fi
 hostname
