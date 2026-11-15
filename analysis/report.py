@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FIGURES = ROOT / "figures"
 SUMMARY = ROOT / "results" / "summary.md"
 COLOR = {"naive": "#eb6834", "ring": "#2a78d6", "nccl": "#1baf7a"}
+NAME = {"naive": "naive", "ring": "ring", "nccl": "NCCL"}
 INK, MUTED, GRID = "#1f1f1e", "#6b6a64", "#e4e3de"
 
 
@@ -56,7 +57,7 @@ def summary(run, ar, tr):
         one = next(r for r in rows if int(r["gpus"]) == 1)
         for r in rows:
             g = int(r["gpus"])
-            name = "1 GPU" if g == 1 else f"{g} GPUs, {r['algorithm']}{', overlap' if r['overlap'] else ''}"
+            name = "1 GPU" if g == 1 else f"{g} GPUs, {NAME[r['algorithm']]}{', overlap' if r['overlap'] else ''}"
             sp = r["samples_per_s"] / one["samples_per_s"]
             out.append(f"| {local} | {name} | {r['step_ms']:.2f} | {r['samples_per_s']:,.0f} | {sp:.2f}x | {sp / g:.0%} |")
     return out
@@ -76,10 +77,19 @@ def plot(ar, tr):
     FIGURES.mkdir(exist_ok=True)
     n = int(max(r["gpus"] for r in ar))
     fig, ax = plt.subplots(figsize=(7, 4), dpi=150)
+    ends = {}
     for a in ("naive", "ring", "nccl"):
         pts = sorted((r["bytes"], r["bus_gb_per_s"]) for r in ar if r["algorithm"] == a and int(r["gpus"]) == n)
         ax.plot([p[0] for p in pts], [p[1] for p in pts], color=COLOR[a], lw=2, marker="o", ms=3)
-        ax.annotate("NCCL" if a == "nccl" else a, pts[-1], textcoords="offset points", xytext=(6, -3), fontsize=8, color=INK)
+        ends[a] = pts[-1]
+    # end labels, pushed apart where the lines finish close together
+    top = max(p[1] for p in ends.values())
+    gap = 0.07 * top
+    placed = []
+    for a, (x, y) in sorted(ends.items(), key=lambda kv: -kv[1][1]):
+        ly = min(y, placed[-1] - gap) if placed else y
+        placed.append(ly)
+        ax.annotate(NAME[a], (x, ly), textcoords="offset points", xytext=(6, -3), fontsize=8, color=INK)
     sizes = sorted({r["bytes"] for r in ar})
     ax.set_xscale("log", base=2)
     ticks = sizes[::2]
@@ -96,7 +106,7 @@ def plot(ar, tr):
 
     locals_ = sorted({int(r["local_batch"]) for r in tr})
     setups = [(1, "none", 0)] + [(n, a, ov) for a in ("naive", "ring", "nccl") for ov in (0, 1)]
-    labels = ["1 GPU"] + [f"{a if a != 'nccl' else 'NCCL'}{' + overlap' if ov else ''}" for _, a, ov in setups[1:]]
+    labels = ["1 GPU"] + [f"{NAME[a]}{' + overlap' if ov else ''}" for _, a, ov in setups[1:]]
     colors = ["#c3c2b7"] + [COLOR[a] for _, a, _ in setups[1:]]
     fig, ax = plt.subplots(figsize=(8, 4), dpi=150)
     w = 0.8 / len(setups)
@@ -114,11 +124,11 @@ def plot(ar, tr):
     ax.annotate(f"perfect: {n}x", (len(locals_) - 0.5, n), textcoords="offset points", xytext=(0, 3), ha="right",
                 fontsize=8, color=MUTED)
     ax.set_xticks(range(len(locals_)), [f"{l} samples per GPU" for l in locals_])
-    ax.set_ylabel(f"speedup over one GPU ({n} GPUs, same samples per GPU)", color=MUTED)
+    ax.set_ylabel("speedup over one GPU", color=MUTED)
     style(ax)
     ax.legend(frameon=False, fontsize=7, ncol=4, loc="upper left")
     ax.set_ylim(0, n * 1.25)
-    ax.set_title("Data-parallel training speedup", fontsize=11, color=INK, loc="left")
+    ax.set_title(f"Data-parallel training on {n} GPUs, same samples per GPU", fontsize=11, color=INK, loc="left")
     fig.tight_layout()
     fig.savefig(FIGURES / "training.png")
     plt.close(fig)
