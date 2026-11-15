@@ -104,10 +104,15 @@ class Comm {
             CN(ncclGroupStart());
             for (int i = 0; i < n_; ++i) CN(ncclAllReduce(buf[i], buf[i], count, ncclFloat, ncclSum, nccl_[i], streams_[i]));
             CN(ncclGroupEnd());
-        } else if (a == Algo::Naive) {
-            naive(buf, count);
         } else {
-            ring(buf, count);
+            if (a == Algo::Naive)
+                naive(buf, count);
+            else
+                ring(buf, count);
+            // buf[i] is read by other GPUs' streams (GPU 0's by every copy back in the naive
+            // scheme, GPU i's by GPU i + 1 in the ring's last step). Work that waits on stream i
+            // may overwrite buf[i], so stream i must not finish before those reads have.
+            barrier();
         }
         if (mult != 1.0f)
             for (int i = 0; i < n_; ++i) launch_scale(i, buf[i], count, mult);
