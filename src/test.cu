@@ -2,7 +2,9 @@
 //
 // 1. All-reduce: integer-valued floats, so the sum is exact and every GPU's result must
 //    equal the CPU's bit for bit. Sizes 1, 3, 1000 and 2^20 + 7 (not divisible by the GPU
-//    count), with 2, 3 and 4 GPUs, for all three algorithms.
+//    count), with 2, 3 and 4 GPUs, for all three algorithms. Then each GPU overwrites its
+//    buffer as soon as its own stream is past the all-reduce, and the results must still
+//    be exact (no other GPU may still be reading it).
 // 2. Data-parallel training equals one GPU on the whole batch: after 5 SGD steps the
 //    parameters on every GPU agree with the single-GPU run to within float rounding, for
 //    every algorithm with and without overlap. The copies on different GPUs must be
@@ -52,6 +54,53 @@ static void allreduce_case(int n, size_t count, Algo a) {
     failures += !ok;
 }
 
+__global__ void fill(float* x, size_t n, float v) {
+    for (size_t i = blockIdx.x * size_t(blockDim.x) + threadIdx.x; i < n; i += size_t(gridDim.x) * blockDim.x) x[i] = v;
+}
+
+// Once GPU i's stream has passed the all-reduce, work queued after it may overwrite buf[i]
+// at once, as the next training step does. Each GPU copies its result out and then
+// overwrites its buffer on its own stream; if another GPU was still reading that buffer,
+// its result picks up the overwrite. 16 MB, so the copies take long enough to tell.
+static void reuse_case(int n, Algo a) {
+    const size_t count = size_t(1) << 22;
+    Comm comm(n, count);
+    std::vector<float*> buf(n), out(n);
+    for (int i = 0; i < n; ++i) {
+        CK(cudaSetDevice(i));
+        CK(cudaMalloc(&buf[i], count * sizeof(float)));
+        CK(cudaMalloc(&out[i], count * sizeof(float)));
+    }
+    const float want = n * (n + 1) / 2.0f;
+    bool ok = true;
+    for (int rep = 0; rep < 5; ++rep) {
+        for (int i = 0; i < n; ++i) {
+            CK(cudaSetDevice(i));
+            fill<<<256, 256, 0, comm.stream(i)>>>(buf[i], count, float(i + 1));
+        }
+        comm.allreduce(a, buf, count);
+        for (int i = 0; i < n; ++i) {
+            CK(cudaSetDevice(i));
+            CK(cudaMemcpyAsync(out[i], buf[i], count * sizeof(float), cudaMemcpyDeviceToDevice, comm.stream(i)));
+            fill<<<256, 256, 0, comm.stream(i)>>>(buf[i], count, -1e6f);
+        }
+        comm.sync();
+        for (int i = 0; i < n; ++i) {
+            std::vector<float> h(count);
+            CK(cudaSetDevice(i));
+            CK(cudaMemcpy(h.data(), out[i], count * sizeof(float), cudaMemcpyDeviceToHost));
+            for (float v : h) ok = ok && v == want;
+        }
+    }
+    for (int i = 0; i < n; ++i) {
+        CK(cudaSetDevice(i));
+        CK(cudaFree(buf[i]));
+        CK(cudaFree(out[i]));
+    }
+    std::printf("%s allreduce %-5s %d GPUs, buffers overwritten right after\n", ok ? "ok  " : "FAIL", algo_name(a), n);
+    failures += !ok;
+}
+
 int main() {
     const int gpus = std::min(gpu_count(), 4);
     std::printf("%d GPUs\n", gpus);
@@ -62,6 +111,8 @@ int main() {
     for (int n = 2; n <= gpus; ++n)
         for (size_t count : {size_t(1), size_t(3), size_t(1000), (size_t(1) << 20) + 7})
             for (Algo a : {Algo::Naive, Algo::Ring, Algo::Nccl}) allreduce_case(n, count, a);
+    for (int n = 2; n <= gpus; ++n)
+        for (Algo a : {Algo::Naive, Algo::Ring, Algo::Nccl}) reuse_case(n, a);
 
     // a small model: 784 -> 256 -> 256 -> 10, global batch 512
     const ddp::Data data = ddp::make_data(8192, 784, 10, 1);
